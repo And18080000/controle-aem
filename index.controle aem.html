@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A&M- Controle de Conteúdo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+
+    <style>
+        /* Estilos Anteriores */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #888; border-radius: 10px; }
+        .status-delivered { background-color: #10B981; }
+        .status-production { background-color: #F59E0B; }
+        .status-requested { background-color: #3B82F6; }
+        .status-pending { background-color: #EF4444; }
+        .notification { position: fixed; top: 20px; right: 20px; padding: 12px 16px; border-radius: 8px; color: white; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); z-index: 1050; transform: translateX(200%); transition: transform 0.3s ease; display: flex; align-items: center; gap: 8px; }
+        .notification.show { transform: translateX(0); }
+        .notification.success { background-color: #10B981; }
+        .notification.error { background-color: #EF4444; }
+        .notification.warning { background-color: #F59E0B; }
+        .dark { background-color: #1a202c; color: #e2e8f0; }
+        .dark .bg-white { background-color: #2d3748; }
+        .dark .text-gray-800, .dark .text-gray-900 { color: #e2e8f0; }
+        .dark .text-gray-600, .dark .text-gray-500 { color: #a0aec0; }
+        .dark .bg-gray-100 { background-color: #1f2937; }
+        .dark .divide-gray-200, .dark .border-b, .dark .border { border-color: #4a5568; }
+        .dark .bg-gray-50 { background-color: #2d3748; }
+        .dark .bg-green-50, .dark .bg-yellow-50, .dark .bg-blue-50, .dark .bg-red-50, .dark .bg-purple-50 { background-color: rgba(255, 255, 255, 0.05); }
+        .dark input, .dark select, .dark #login-container .bg-white { background-color: #2d3748; }
+        .dark #login-container .text-gray-700, .dark #login-container .text-gray-500 { color: #a0aec0; }
+        .dark #login-container .border-gray-300 { border-color: #4a5568; }
+        .dark .hover\:bg-gray-100:hover { background-color: #4a5568; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal.flex { display: flex; }
+        .modal-content { background-color: white; padding: 2rem; border-radius: 0.5rem; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+        .dark .modal-content { background-color: #2d3748; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .modal-title { font-size: 1.25rem; font-weight: 600; }
+        .modal-close { cursor: pointer; font-size: 1.5rem; line-height: 1; }
+        .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; }
+        .form-label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+        .form-input, .form-select { width: 100%; padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 0.375rem; }
+        .dark .form-input, .dark .form-select { background-color: #4a5568; border-color: #4a5568; }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem; }
+        .btn { padding: 0.5rem 1rem; border-radius: 0.375rem; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background-color: #3B82F6; color: white; border: none; }
+        .btn-primary:hover { background-color: #2563EB; }
+        .btn-secondary { background-color: #E5E7EB; color: #4B5563; border: none; }
+        .btn-secondary:hover { background-color: #D1D5DB; }
+        .btn-danger { background-color: #EF4444; color: white; border: none; }
+        .btn-danger:hover { background-color: #DC2626; }
+        .other-input { margin-top: 0.5rem; display: none; }
+        .btn-hover:hover { transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+        .chart-container { position: relative; height: 250px; width: 100%; }
+        .hidden { display: none; }
+        #video-splash-screen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: #111827; z-index: 9999; display: flex; justify-content: center; align-items: center; }
+        #video-splash-screen.hidden { display: none; }
+        #video-splash-screen video { max-width: 100%; max-height: 100%; object-fit: contain; }
+        #floating-chat-button { position: fixed; bottom: 2rem; right: 2rem; background-color: #3B82F6; color: white; width: 60px; height: 60px; border-radius: 50%; display: flex; justify-content: center; align-items: center; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); cursor: pointer; z-index: 1000; transition: transform 0.2s ease-in-out; }
+        #floating-chat-button:hover { transform: scale(1.1); background-color: #2563EB; }
+        #chat-container { position: fixed; bottom: 7rem; right: 2rem; width: 90vw; max-width: 400px; height: 70vh; max-height: 600px; background-color: white; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.2); z-index: 999; display: flex; flex-direction: column; overflow: hidden; transform: translateY(20px) scale(0.95); opacity: 0; transition: all 0.3s ease; pointer-events: none; }
+        #chat-container.show { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+        .dark #chat-container { background-color: #2d3748; border: 1px solid #4a5568; }
+        #chat-header { background-color: #3B82F6; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center; font-weight: bold; flex-shrink: 0; }
+        #chat-header-buttons { display: flex; align-items: center; gap: 1rem; }
+        #chat-expand-button, #chat-close-button { background: none; border: none; color: white; cursor: pointer; }
+        #chat-expand-button { font-size: 1rem; }
+        #chat-close-button { font-size: 1.5rem; }
+        #chat-iframe { flex-grow: 1; border: none; }
+        #chat-container.expanded { top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; border-radius: 0; }
+        .value-cell { font-weight: 600; color: #10B981; }
+        .dark .value-cell { color: #6EE7B7; }
+        .total-value-box { background-color: #ECFDF5; padding: 8px 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; }
+        .dark .total-value-box { background-color: #064E3B; }
+        .total-value-icon { color: #10B981; }
+    </style>
+</head>
+<body class="bg-blue-50 font-sans transition-colors duration-200">
+
+    <div id="video-splash-screen" class="hidden">
+        <video id="splash-video" muted playsinline></video>
+    </div>
+
+    <div id="notification" class="notification">
+        <i id="notification-icon" class="fas fa-check-circle"></i>
+        <span id="notification-message"></span>
+    </div>
+
+    <div id="login-container" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-sm">
+            <div class="text-center mb-6">
+                <img id="logo-login" src="https://res.cloudinary.com/dae7br7lb/image/upload/v1751763247/A_M_-_logo_rvjgqb.png" alt="Logo" class="h-100 mx-auto mb-4">
+                <h2 class="text-2xl font-bold text-gray-800">Acessar o Dashboard</h2>
+                <p class="text-gray-500">Faça login para continuar</p>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" id="email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" autocomplete="email">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">Senha</label>
+                    <div class="relative mt-1">
+                        <input type="password" id="password" class="block w-full pr-10 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" autocomplete="current-password">
+                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer" onclick="togglePasswordVisibility()">
+                            <i id="password-toggle-icon" class="fas fa-eye text-gray-400 hover:text-gray-600"></i>
+                        </span>
+                    </div>
+                </div>
+                <div class="pt-2">
+                    <button id="login-button" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Entrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboard-container" class="hidden">
+        <div id="main-content" class="container mx-auto px-4 py-8">
+            <header class="flex flex-col md:flex-row flex-wrap justify-between items-start md:items-center mb-8 bg-white p-6 rounded-lg shadow gap-4">
+                <div class="flex items-center">
+                    <img id="logo-preview" src="https://res.cloudinary.com/dae7br7lb/image/upload/v1751762580/ID_A_M_Produ%C3%A7%C3%B5es_2_m019vm.png" class="h-12 mr-4">
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-800">Controle de Conteúdo A&M</h1>
+                        <p class="text-gray-600">Gestão de produção e entrega de materiais</p>
+                    </div>
+                </div>
+                <div class="flex flex-col space-y-2 w-full md:w-auto">
+                    <div class="text-right mb-2">
+                        <p class="text-sm text-gray-700">Bem-vindo, <span id="user-email" class="font-semibold">...</span></p>
+                        <button onclick="logout()" class="text-sm text-indigo-600 hover:underline focus:outline-none">Sair</button>
+                    </div>
+                    <button onclick="toggleDarkMode()" class="px-4 py-2 bg-gray-700 text-white rounded hover:bg-gray-600 text-sm btn-hover flex items-center justify-center gap-2"><i class="fas fa-moon" id="theme-icon"></i><span id="theme-text">Tema Escuro</span></button>
+                    <label class="block text-sm font-medium text-gray-700">Alterar Logo</label>
+                    <div class="flex"><input type="file" id="logo-upload" accept="image/*" class="hidden"><button onclick="document.getElementById('logo-upload').click()" class="px-4 py-2 bg-blue-600 text-white rounded-l hover:bg-blue-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-image"></i><span>Selecionar</span></button><button onclick="uploadLogo()" class="px-4 py-2 bg-green-600 text-white rounded-r hover:bg-green-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-upload"></i><span>Salvar</span></button></div>
+                    <div class="flex"><input type="url" id="logo-url-input" placeholder="Cole a URL da logo" class="flex-1 border rounded-l px-2 py-2 text-sm"><button onclick="uploadLogoFromUrl()" class="px-4 py-2 bg-purple-600 text-white rounded-r hover:bg-purple-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-link"></i><span>Aplicar</span></button></div>
+                    <button onclick="forceSync()" class="px-4 py-2 bg-teal-500 text-white rounded hover:bg-teal-600 text-sm mt-2 btn-hover flex items-center justify-center gap-2"><i class="fas fa-sync-alt"></i><span>Sincronizar Agora</span></button>
+                    
+                    <button onclick="resetConnection()" class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm mt-2 btn-hover flex items-center justify-center gap-2">
+                        <i class="fas fa-unlink"></i><span>Resetar Conexão</span>
+                    </button>
+
+                    <div id="sync-status" class="text-xs text-gray-500 text-center"></div>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h3 class="text-lg font-semibold mb-4">Resumo do Período</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-green-50 p-4 rounded-lg"><div class="flex items-center gap-2"><i class="fas fa-check-circle text-green-500"></i><p class="text-sm text-gray-600">Entregues</p></div><p class="text-2xl font-bold mt-2" id="delivered-count">0</p><p class="text-sm font-medium mt-1"><span id="delivered-value" class="value-cell">R$ 0,00</span></p></div>
+                        <div class="bg-yellow-50 p-4 rounded-lg"><div class="flex items-center gap-2"><i class="fas fa-tools text-yellow-500"></i><p class="text-sm text-gray-600">Em Produção</p></div><p class="text-2xl font-bold mt-2" id="production-count">0</p><p class="text-sm font-medium mt-1"><span id="production-value" class="value-cell">R$ 0,00</span></p></div>
+                        <div class="bg-blue-50 p-4 rounded-lg"><div class="flex items-center gap-2"><i class="fas fa-envelope text-blue-500"></i><p class="text-sm text-gray-600">Solicitados</p></div><p class="text-2xl font-bold mt-2" id="requested-count">0</p><p class="text-sm font-medium mt-1"><span id="requested-value" class="value-cell">R$ 0,00</span></p></div>
+                        <div class="bg-red-50 p-4 rounded-lg"><div class="flex items-center gap-2"><i class="fas fa-exclamation-triangle text-red-500"></i><p class="text-sm text-gray-600">Pendências</p></div><p class="text-2xl font-bold mt-2" id="pending-count">0</p><p class="text-sm font-medium mt-1"><span id="pending-value" class="value-cell">R$ 0,00</span></p></div>
+                        <div class="bg-purple-50 dark:bg-purple-900/50 p-4 rounded-lg col-span-2">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-calendar-check text-purple-500"></i>
+                                <p class="text-sm text-gray-600">TOTAL ENTREGUES 2025</p>
+                            </div>
+                            <p class="text-2xl font-bold mt-2" id="yearly-total-count">0</p>
+                            <div class="flex items-center gap-2 mt-1">
+                                <div class="total-value-box">
+                                    <i class="fas fa-dollar-sign total-value-icon"></i>
+                                    <span id="yearly-total-value" class="font-semibold">R$ 0,00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">Performance Geral</h3>
+                        <div class="flex gap-2">
+                            <button onclick="changeChartType('line')" class="px-2 py-1 text-xs bg-gray-200 rounded hover:bg-gray-300"><i class="fas fa-chart-line"></i></button>
+                            <button onclick="changeChartType('bar')" class="px-2 py-1 text-xs bg-gray-200 rounded hover:bg-gray-300"><i class="fas fa-chart-bar"></i></button>
+                            <button onclick="changeChartValueType()" class="px-2 py-1 text-xs bg-gray-200 rounded hover:bg-gray-300"><i class="fas fa-dollar-sign"></i></button>
+                        </div>
+                    </div>
+                    <div class="chart-container"><canvas id="performanceChart"></canvas></div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow mb-6">
+                <div class="flex overflow-x-auto custom-scrollbar border-b"><button class="tab-button active px-6 py-3 font-medium text-sm text-blue-600 border-b-2 border-blue-600" data-tab="all">Todos</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="0">Jan</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="1">Fev</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="2">Mar</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="3">Abr</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="4">Mai</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="5">Jun</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="6">Jul</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="7">Ago</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="8">Set</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="9">Out</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="10">Nov</button><button class="tab-button px-6 py-3 font-medium text-sm text-gray-500 hover:text-blue-600" data-tab="11">Dez</button></div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                    <div>
+                        <h2 id="table-title" class="text-xl font-bold">Todos os Itens</h2>
+                        <p id="monthly-summary" class="text-md text-gray-600 font-semibold mt-1"></p>
+                        
+                        <div id="monthly-financial-summary" class="mt-2 space-y-2 hidden">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="font-medium text-gray-600 dark:text-gray-300">Valor Total dos Itens:</span>
+                                <span id="monthly-value-text" class="font-bold text-blue-600 dark:text-blue-400">R$ 0,00</span>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="font-medium text-gray-600 dark:text-gray-300">Valor Já Pago:</span>
+                                <div class="flex items-center gap-2">
+                                    <span id="monthly-paid-value-text" class="font-bold text-green-600 dark:text-green-400">R$ 0,00</span>
+                                    <button id="edit-paid-value-btn" onclick="editPaidValue()" class="p-1 text-xs text-blue-500 hover:text-blue-700">
+                                        <i class="fas fa-pencil-alt"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-sm border-t pt-2 border-gray-200 dark:border-gray-600">
+                                <span class="font-medium text-gray-600 dark:text-gray-300">Saldo a Pagar:</span>
+                                <span id="monthly-balance-text" class="font-bold text-red-600 dark:text-red-400">R$ 0,00</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2"><button onclick="openAddItemModal()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-plus"></i><span>Adicionar Item</span></button><button onclick="showAddTypeModal()" class="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-tags"></i><span>Adicionar Tipo</span></button><button onclick="showAddStatusModal()" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-list-alt"></i><span>Adicionar Status</span></button><button onclick="generatePDF()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 text-sm btn-hover flex items-center gap-2"><i class="fas fa-file-pdf"></i><span>Gerar PDF</span></button></div>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full table-auto divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Título</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Valor</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Responsável</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data Entrega</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="content-items" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="add-item-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 class="modal-title">Adicionar Item</h3>
+                    <span class="modal-close" onclick="closeModal('add-item-modal')">&times;</span>
+                </div>
+                <div class="form-group">
+                    <label for="item-title" class="form-label">Título*</label>
+                    <input type="text" id="item-title" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="item-link" class="form-label">Link do Arquivo</label>
+                    <input type="url" id="item-link" class="form-input" placeholder="https://exemplo.com/pasta/ou/arquivo">
+                </div>
+                <div class="form-group">
+                    <label for="item-type" class="form-label">Tipo*</label>
+                    <select id="item-type" class="form-select" onchange="toggleOtherInput('type')">
+                        <option value="Video">Vídeo</option>
+                        <option value="Apresentação">Apresentação</option>
+                        <option value="Documento">Documento</option>
+                        <option value="Exercício">Exercício</option>
+                        <option value="Outro">Outro</option>
+                    </select>
+                    <input type="text" id="item-type-other" class="form-input other-input" placeholder="Especifique o tipo">
+                </div>
+                <div class="form-group">
+                    <label for="item-value" class="form-label">Valor (R$)*</label>
+                    <input type="number" id="item-value" class="form-input" step="0.01" min="0" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label for="item-responsible" class="form-label">Responsável*</label>
+                    <input type="email" id="item-responsible" class="form-input" required readonly style="background-color: #eee; color: #555; pointer-events: none; opacity: 0.7;">
+                </div>
+                <div class="form-group">
+                    <label for="item-status" class="form-label">Status*</label>
+                    <select id="item-status" class="form-select" onchange="toggleOtherInput('status')">
+                        <option value="requested">Solicitado</option>
+                        <option value="production">Em Produção</option>
+                        <option value="pending">Pendência</option>
+                        <option value="delivered">Entregue</option>
+                        <option value="Outro">Outro</option>
+                    </select>
+                    <input type="text" id="item-status-other" class="form-input other-input" placeholder="Especifique o status">
+                </div>
+                <div class="form-group">
+                    <label for="item-delivery-date" class="form-label">Data de Entrega*</label>
+                    <input type="date" id="item-delivery-date" class="form-input" required>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeModal('add-item-modal')">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveItem()">Salvar</button>
+                </div>
+            </div>
+        </div>
+        <div id="add-type-modal" class="modal"><div class="modal-content"><div class="modal-header"><h3 class="modal-title">Adicionar Novo Tipo</h3><span class="modal-close" onclick="closeModal('add-type-modal')">&times;</span></div><div class="form-group"><label for="new-type-name" class="form-label">Nome do Tipo*</label><input type="text" id="new-type-name" class="form-input" required></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('add-type-modal')">Cancelar</button><button class="btn btn-primary" onclick="addNewType()">Adicionar</button></div></div></div>
+        <div id="add-status-modal" class="modal"><div class="modal-content"><div class="modal-header"><h3 class="modal-title">Adicionar Novo Status</h3><span class="modal-close" onclick="closeModal('add-status-modal')">&times;</span></div><div class="form-group"><label for="new-status-name" class="form-label">Nome do Status*</label><input type="text" id="new-status-name" class="form-input" required></div><div class="form-group"><label for="new-status-color" class="form-label">Cor do Status*</label><select id="new-status-color" class="form-select"><option value="green">Verde</option><option value="yellow">Amarelo</option><option value="blue">Azul</option><option value="red">Vermelho</option><option value="purple">Roxo</option><option value="gray">Cinza</option></select></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('add-status-modal')">Cancelar</button><button class="btn btn-primary" onclick="addNewStatus()">Adicionar</button></div></div></div>
+        <div id="connect-sheet-modal" class="modal"><div class="modal-content"><div class="modal-header"><h3 class="modal-title">Conectar ao Google Sheets</h3><span class="modal-close" onclick="closeModal('connect-sheet-modal')">&times;</span></div><div class="form-group"><label for="sheet-url" class="form-label">URL do Web App*</label><input type="url" id="sheet-url" class="form-input" placeholder="Cole a URL do Web App do seu Apps Script" required></div><div class="py-2 text-sm text-gray-600"><p>Siga o tutorial para criar e implantar um Web App no Google Sheets e cole a URL aqui.</p></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('connect-sheet-modal')">Cancelar</button><button class="btn btn-primary" onclick="connectToSheet()">Conectar</button></div></div></div>
+    </div>
+
+    <div id="floating-chat-button" onclick="toggleChat()">
+        <i class="fas fa-comments fa-lg"></i>
+    </div>
+    <div id="chat-container">
+        <div id="chat-header">
+            <span>Assistente Virtual</span>
+            <div id="chat-header-buttons">
+                <button id="chat-expand-button" onclick="toggleExpandChat()" title="Expandir Tela">
+                    <i class="fas fa-expand"></i>
+                </button>
+                <button id="chat-close-button" onclick="toggleChat()" title="Fechar Chat">
+                    &times;
+                </button>
+            </div>
+        </div>
+        <iframe id="chat-iframe" src="https://ia-conversa.vercel.app/" title="Assistente de Conversa"></iframe>
+    </div>
+
+    <script>
+        // Bloco de script completo com todas as funções
+        const firebaseConfig = {
+            apiKey: "AIzaSyAOoqmnT6nUnQ6vjnD7rgYbqky3LMdGw1c",
+            authDomain: "controle-aem-pro.firebaseapp.com",
+            projectId: "controle-aem-pro",
+            storageBucket: "controle-aem-pro.firebasestorage.app",
+            messagingSenderId: "957044771326",
+            appId: "1:957044771326:web:5c1ef2497da8e29ca7d8af"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        const loginContainer = document.getElementById('login-container');
+        const dashboardContainer = document.getElementById('dashboard-container');
+        const userEmailSpan = document.getElementById('user-email');
+        const videoSplashScreen = document.getElementById('video-splash-screen');
+        const splashVideo = document.getElementById('splash-video');
+        let isDashboardInitialized = false;
+        
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                loginContainer.style.display = 'none';
+                dashboardContainer.classList.remove('hidden');
+                if (!isDashboardInitialized) initializeDashboard(user);
+            } else {
+                loginContainer.style.display = 'flex';
+                dashboardContainer.classList.add('hidden');
+                isDashboardInitialized = false;
+            }
+        });
+
+        splashVideo.addEventListener('ended', () => {
+            videoSplashScreen.classList.add('hidden');
+            dashboardContainer.classList.remove('hidden');
+            if (!isDashboardInitialized) initializeDashboard(auth.currentUser);
+        });
+
+        function loginWithEmail() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            if (!email || !password) return showNotification('Por favor, preencha e-mail e senha.', 'warning');
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    sessionStorage.setItem('showVideoOnLoad', 'true');
+                })
+                .catch(error => {
+                    console.error("Erro no login:", error);
+                    showNotification('Erro: E-mail ou senha inválidos.', 'error');
+                });
+        }
+        function logout() { auth.signOut(); }
+        function togglePasswordVisibility() {
+            const passwordInput = document.getElementById('password');
+            const icon = document.getElementById('password-toggle-icon');
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+            icon.className = type === 'password' ? 'fas fa-eye text-gray-400' : 'fas fa-eye-slash text-gray-400';
+        }
+
+        // --- VARIÁVEIS GLOBAIS ---
+        let API_URL = 'https://script.google.com/macros/s/AKfycbyJJVEWE4BpaO2HcfBAxZrx-z-2qiFX8WKB5fGJJEILSzOB4Sdp66LrsIR_JgskbrFWdQ/exec';
+        const defaultUrl = 'https://script.google.com/macros/s/AKfycbyJJVEWE4BpaO2HcfBAxZrx-z-2qiFX8WKB5fGJJEILSzOB4Sdp66LrsIR_JgskbrFWdQ/exec';
+        let allContentItems = [];
+        let monthlyPayments = {};
+        let performanceChart;
+        let chartShowsValue = false;
+
+        function initializeDashboard(user) {
+            if (isDashboardInitialized) return;
+            isDashboardInitialized = true;
+                    
+            if (user) {
+                userEmailSpan.textContent = user.email;
+                document.getElementById('item-responsible').value = user.email;
+            }
+
+            checkDarkMode();
+            setupTabNavigation();
+            const savedLogo = localStorage.getItem('ibvetLogo');
+            if (savedLogo) {
+                document.getElementById('logo-preview').src = savedLogo;
+                document.getElementById('logo-login').src = savedLogo;
+            }
+                    
+            API_URL = localStorage.getItem('ibvetSheetUrl') || defaultUrl;
+                    
+            document.getElementById('sheet-url').value = API_URL;
+            loadDataFromSheet();
+        }
+        
+        async function loadDataFromSheet() {
+            if (!API_URL) return showNotification('URL da planilha não configurada.', 'error');
+            showNotification('Carregando dados...', 'warning');
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error(`Erro na rede: ${response.statusText}`);
+                const data = await response.json();
+                if (data.error) throw new Error(`Erro no Script: ${data.error}`);
+                
+                allContentItems = data.items.map(item => ({...item, id: parseInt(item.id) || 0 }));
+                monthlyPayments = data.payments || {};
+
+                allContentItems.forEach(item => {
+                    item.value = parseFloat(item.value) || 0;
+                });
+                showNotification('Dados carregados!', 'success');
+            } catch (error) {
+                console.error('Erro ao carregar dados:', error);
+                showNotification(`Erro ao carregar: ${error.message}`, 'error');
+                allContentItems = [];
+                monthlyPayments = {};
+            } finally {
+                if (!performanceChart) initPerformanceChart();
+                updateUIForTab(document.querySelector('.tab-button.active').dataset.tab);
+                updateSyncStatus();
+            }
+        }
+        
+        async function saveDataToSheet() {
+            if (!API_URL) return;
+            showNotification("Salvando dados...", "warning");
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ items: allContentItems, payments: monthlyPayments }),
+                });
+                const result = await response.json();
+                if(result.status !== "success") throw new Error(result.message || "Erro desconhecido.");
+                showNotification("Dados salvos com sucesso!", "success");
+            } catch (error) {
+                console.error("Erro ao salvar dados:", error);
+                showNotification(`Erro ao salvar: ${error.message}`, "error");
+            } finally {
+                updateSyncStatus();
+            }
+        }
+        
+        async function connectToSheet() {
+            const url = document.getElementById("sheet-url").value.trim();
+            if (!url.startsWith("https://script.google.com/macros/s/")) {
+                return showNotification("URL inválida.", "error");
+            }
+            API_URL = url;
+            localStorage.setItem("ibvetSheetUrl", url);
+            await loadDataFromSheet();
+            closeModal("connect-sheet-modal");
+        }
+        
+        async function resetConnection() {
+            if (requestResetPassword()) {
+                if (confirm("Tem certeza que deseja resetar a conexão? A URL da sua planilha será perdida.")) {
+                    localStorage.removeItem('ibvetSheetUrl');
+                    API_URL = defaultUrl;
+                    document.getElementById('sheet-url').value = API_URL;
+                    
+                    showNotification("Conexão resetada. Carregando dados padrão...", "warning");
+                    await loadDataFromSheet();
+                    showNotification("Conexão resetada com sucesso!", "success");
+                }
+            }
+        }
+        
+        async function forceSync() { await loadDataFromSheet(); }
+        function updateSyncStatus() { document.getElementById("sync-status").textContent = `Sincronizado: ${new Date().toLocaleTimeString("pt-BR")}`; }
+
+        function requestAdminPassword() {
+            const inputPassword = prompt("Ação restrita. Digite a senha de administrador:");
+            const correctPassword = "10082024";
+            if (inputPassword === correctPassword) return true;
+            if (inputPassword !== null) showNotification("Senha incorreta.", "error");
+            return false;
+        }
+
+        function requestResetPassword() {
+            const inputPassword = prompt("AÇÃO DE ALTO RISCO!\n\nDigite a senha ESPECIAL para resetar a conexão:");
+            const correctResetPassword = "1808"; 
+            if (inputPassword === correctResetPassword) {
+                return true;
+            }
+            if (inputPassword !== null) { 
+                showNotification("Senha de reset incorreta. Ação cancelada.", "error");
+            }
+            return false;
+        }
+
+        function requestPaymentPassword() {
+            const inputPassword = prompt("Para alterar o valor pago, por favor, digite a senha de segurança:");
+            const correctPassword = "1808"; 
+            if (inputPassword === correctPassword) {
+                return true;
+            }
+            if (inputPassword !== null) {
+                showNotification("Senha incorreta. Alteração cancelada.", "error");
+            }
+            return false;
+        }
+
+        function openAddItemModal() {
+            document.getElementById("item-title").value = "";
+            document.getElementById("item-link").value = "";
+            document.getElementById("item-type").value = "Video";
+            document.getElementById("item-value").value = "0";
+            if (auth.currentUser) {
+                document.getElementById("item-responsible").value = auth.currentUser.email;
+            }
+            document.getElementById("item-status").value = "requested";
+            document.getElementById("item-delivery-date").valueAsDate = new Date();
+            toggleOtherInput("type", false);
+            toggleOtherInput("status", false);
+            document.querySelector("#add-item-modal .modal-title").textContent = "Adicionar Novo Item";
+            const saveButton = document.querySelector("#add-item-modal .btn-primary");
+            saveButton.textContent = "Salvar";
+            saveButton.removeAttribute("data-item-id");
+            document.getElementById("add-item-modal").classList.add("flex");
+        }
+
+        async function saveItem() {
+            try {
+                const title = document.getElementById("item-title").value.trim();
+                const link = document.getElementById("item-link").value.trim();
+                const type = document.getElementById("item-type").value === "Outro" ? document.getElementById("item-type-other").value.trim() : document.getElementById("item-type").value;
+                const value = parseFloat(document.getElementById("item-value").value) || 0;
+                const responsible = document.getElementById("item-responsible").value.trim();
+                const status = document.getElementById("item-status").value === "Outro" ? document.getElementById("item-status-other").value.trim() : document.getElementById("item-status").value;
+                const deliveryDate = document.getElementById("item-delivery-date").value;
+
+                if (!title || !responsible || !deliveryDate) throw new Error("Preencha os campos obrigatórios.");
+
+                const saveButton = document.querySelector("#add-item-modal .btn-primary");
+                const itemId = saveButton.getAttribute("data-item-id");
+
+                if (itemId) {
+                    const itemIndex = allContentItems.findIndex(i => i.id === parseInt(itemId));
+                    if (itemIndex > -1) allContentItems[itemIndex] = { ...allContentItems[itemIndex], title, link, type, value, responsible, status, deliveryDate };
+                } else {
+                    const newId = allContentItems.length > 0 ? Math.max(0, ...allContentItems.map(k => k.id)) + 1 : 1;
+                    allContentItems.push({ id: newId, title, link, type, value, responsible, status, deliveryDate, createdAt: new Date().toISOString() });
+                }
+
+                await saveDataToSheet();
+                updateUIForTab(document.querySelector(".tab-button.active").dataset.tab);
+                closeModal("add-item-modal");
+                showNotification(itemId ? "Item atualizado!" : "Item adicionado!", "success");
+            } catch (error) {
+                showNotification(error.message, "error");
+            }
+        }
+
+        function editItem(itemId) {
+            if (requestAdminPassword()) {
+                const item = allContentItems.find(i => i.id === itemId);
+                if (item) {
+                    document.getElementById("item-title").value = item.title;
+                    document.getElementById("item-link").value = item.link || "";
+                    document.getElementById("item-value").value = item.value || 0;
+                    document.getElementById("item-responsible").value = item.responsible;
+                    document.getElementById("item-delivery-date").value = item.deliveryDate;
+
+                    const setSelectValue = (fieldName, value) => {
+                        const selectElement = document.getElementById(`item-${fieldName}`);
+                        const otherInputElement = document.getElementById(`item-${fieldName}-other`);
+                        const isStandardOption = [...selectElement.options].some(opt => opt.value === value);
+                        if (isStandardOption) {
+                            selectElement.value = value;
+                            toggleOtherInput(fieldName, false);
+                        } else {
+                            selectElement.value = "Outro";
+                            otherInputElement.value = value || "";
+                            toggleOtherInput(fieldName, true);
+                        }
+                    };
+
+                    setSelectValue("type", item.type);
+                    setSelectValue("status", item.status);
+
+                    document.querySelector("#add-item-modal .modal-title").textContent = "Editar Item";
+                    const updateButton = document.querySelector("#add-item-modal .btn-primary");
+                    updateButton.textContent = "Atualizar";
+                    updateButton.setAttribute("data-item-id", itemId);
+                    document.getElementById("add-item-modal").classList.add("flex");
+                }
+            }
+        }
+        
+        async function deleteItem(itemId) {
+            if (requestAdminPassword()) {
+                if (confirm("Tem certeza que deseja excluir este item?")) {
+                    allContentItems = allContentItems.filter(item => item.id !== itemId);
+                    await saveDataToSheet();
+                    updateUIForTab(document.querySelector('.tab-button.active').dataset.tab);
+                    showNotification("Item excluído!", "success");
+                }
+            }
+        }
+        
+        function updateUIForTab(tab) {
+            const currentYear = 2025;
+            const monthIndex = parseInt(tab);
+            let filteredItems = [];
+            const tableTitle = document.getElementById('table-title');
+            const monthlySummary = document.getElementById('monthly-summary');
+            const financialSummaryContainer = document.getElementById('monthly-financial-summary');
+
+            if (tab === 'all') {
+                filteredItems = allContentItems.filter(item => new Date(item.deliveryDate).getFullYear() === currentYear);
+                tableTitle.textContent = `Todos os Itens de ${currentYear}`;
+                monthlySummary.textContent = '';
+                financialSummaryContainer.classList.add('hidden');
+            } else {
+                const monthName = new Date(currentYear, monthIndex, 1).toLocaleString('pt-BR', { month: 'long' });
+                const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+                tableTitle.textContent = `Itens de ${capitalizedMonth}`;
+                
+                filteredItems = allContentItems.filter(item => {
+                    try {
+                        const itemDate = new Date(item.deliveryDate + 'T00:00:00');
+                        return itemDate.getMonth() === monthIndex && itemDate.getFullYear() === currentYear;
+                    } catch(e) {
+                        return false;
+                    }
+                });
+                
+                const deliveredInMonth = filteredItems.filter(item => item.status === 'delivered').length;
+                monthlySummary.textContent = `TOTAL ENTREGUES MÊS DE ${capitalizedMonth.toUpperCase()}: ${deliveredInMonth}`;
+                
+                const monthTotalValue = filteredItems.reduce((sum, item) => sum + (item.value || 0), 0);
+                const paidValue = monthlyPayments[capitalizedMonth] || 0;
+                const balance = monthTotalValue - paidValue;
+                
+                document.getElementById('monthly-value-text').textContent = formatCurrency(monthTotalValue);
+                document.getElementById('monthly-paid-value-text').textContent = formatCurrency(paidValue);
+                const balanceText = document.getElementById('monthly-balance-text');
+                balanceText.textContent = formatCurrency(balance);
+
+                if (balance < 0) {
+                    balanceText.classList.remove('text-red-600', 'dark:text-red-400');
+                    balanceText.classList.add('text-yellow-600', 'dark:text-yellow-400');
+                } else {
+                    balanceText.classList.remove('text-yellow-600', 'dark:text-yellow-400');
+                    balanceText.classList.add('text-red-600', 'dark:text-red-400');
+                }
+
+                financialSummaryContainer.classList.remove('hidden');
+            }
+
+            const yearlyTotalCount = allContentItems.filter(item => item.status === 'delivered' && new Date(item.deliveryDate).getFullYear() === currentYear).length;
+            const yearlyTotalValue = allContentItems.filter(item => item.status === 'delivered' && new Date(item.deliveryDate).getFullYear() === currentYear).reduce((sum, item) => sum + (item.value || 0), 0);
+            
+            updateSummaryCounts(filteredItems);
+            updateSummaryValues(filteredItems);
+            
+            document.getElementById('yearly-total-count').textContent = yearlyTotalCount;
+            document.getElementById('yearly-total-value').textContent = formatCurrency(yearlyTotalValue);
+            
+            renderTable(filteredItems);
+            if (performanceChart) updateChartData(tab);
+        }
+
+        async function editPaidValue() {
+            if (requestPaymentPassword()) { 
+                const activeTab = document.querySelector('.tab-button.active');
+                if (!activeTab || activeTab.dataset.tab === 'all') {
+                    return showNotification("Selecione um mês para editar o valor pago.", "warning");
+                }
+
+                const monthIndex = parseInt(activeTab.dataset.tab);
+                const monthName = new Date(2025, monthIndex, 1).toLocaleString('pt-BR', { month: 'long' });
+                const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+                const currentValue = monthlyPayments[capitalizedMonth] || 0;
+                
+                const newPaidValueRaw = prompt(`Digite o novo valor PAGO para ${capitalizedMonth}:`, currentValue);
+
+                if (newPaidValueRaw === null) return;
+
+                const newPaidValue = parseFloat(newPaidValueRaw.replace(',', '.'));
+
+                if (isNaN(newPaidValue)) {
+                    return showNotification("Valor inválido. Por favor, insira um número.", "error");
+                }
+
+                monthlyPayments[capitalizedMonth] = newPaidValue;
+
+                await saveDataToSheet();
+                updateUIForTab(activeTab.dataset.tab);
+                showNotification(`Valor pago de ${capitalizedMonth} atualizado!`, "success");
+            }
+        }
+        
+        function updateSummaryValues(items) {
+            document.getElementById("delivered-value").textContent = formatCurrency(items.filter(item => "delivered" === item.status).reduce((sum, item) => sum + (item.value || 0), 0));
+            document.getElementById("production-value").textContent = formatCurrency(items.filter(item => "production" === item.status).reduce((sum, item) => sum + (item.value || 0), 0));
+            document.getElementById("requested-value").textContent = formatCurrency(items.filter(item => "requested" === item.status).reduce((sum, item) => sum + (item.value || 0), 0));
+            document.getElementById("pending-value").textContent = formatCurrency(items.filter(item => "pending" === item.status).reduce((sum, item) => sum + (item.value || 0), 0));
+        }
+
+        function renderTable(items) {
+            const tableBody = document.getElementById("content-items");
+            tableBody.innerHTML = "";
+            if (!items || items.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-gray-500">Nenhum item para exibir.</td></tr>';
+                return;
+            }
+            items.forEach(item => {
+                const statusMap = { delivered: "Entregue", production: "Em Produção", requested: "Solicitado", pending: "Pendência" };
+                const statusText = statusMap[item.status] || item.status;
+                const statusClass = item.status ? `status-${item.status}` : "bg-gray-400";
+                const row = tableBody.insertRow();
+                row.className = "hover:bg-gray-100 dark:hover:bg-gray-700";
+                row.innerHTML = `
+                    <td class="px-6 py-4 text-sm text-gray-500">${item.id}</td>
+                    <td class="px-6 py-4 text-sm font-medium text-gray-900 truncate" title="${item.title}">${item.title} ${item.link ? `<a href="${item.link}" target="_blank" class="ml-2 text-blue-500 hover:text-blue-700" title="Abrir link"><i class="fas fa-link"></i></a>` : ''}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${item.type}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500 value-cell">${formatCurrency(item.value || 0)}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${item.responsible}</td>
+                    <td class="px-6 py-4"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass} text-white">${statusText}</span></td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${formatDate(item.deliveryDate)}</td>
+                    <td class="px-6 py-4 text-sm font-medium"><button onclick="editItem(${item.id})" class="text-blue-600 hover:text-blue-900 mr-3"><i class="fas fa-edit"></i></button><button onclick="deleteItem(${item.id})" class="text-red-600 hover:text-red-900"><i class="fas fa-trash-alt"></i></button></td>
+                `;
+            });
+        }
+
+        function updateSummaryCounts(items) {
+            document.getElementById("delivered-count").textContent = items.filter(item => "delivered" === item.status).length;
+            document.getElementById("production-count").textContent = items.filter(item => "production" === item.status).length;
+            document.getElementById("requested-count").textContent = items.filter(item => "requested" === item.status).length;
+            document.getElementById("pending-count").textContent = items.filter(item => "pending" === item.status).length;
+        }
+        
+        function updateChartData(activeTab) {
+            if (!performanceChart) return;
+            const currentYear = 2025;
+            
+            if (chartShowsValue) {
+                if (activeTab === 'all') {
+                    const monthsLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+                    const monthlyValues = Array(12).fill(0);
+                    allContentItems.forEach(item => {
+                        const itemDate = new Date(item.deliveryDate + 'T00:00:00');
+                        if (item.status === 'delivered' && itemDate.getFullYear() === currentYear) {
+                            monthlyValues[itemDate.getMonth()] += (item.value || 0);
+                        }
+                    });
+                    performanceChart.data.labels = monthsLabels;
+                    performanceChart.data.datasets[0].data = monthlyValues;
+                    performanceChart.data.datasets[0].label = `Valor Entregue em ${currentYear}`;
+                } else {
+                    const monthIndex = parseInt(activeTab);
+                    const daysInMonth = new Date(currentYear, monthIndex + 1, 0).getDate();
+                    const dailyLabels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1).padStart(2, '0'));
+                    const dailyValues = Array(daysInMonth).fill(0);
+                    allContentItems.forEach(item => {
+                        const itemDate = new Date(item.deliveryDate + 'T00:00:00');
+                        if (item.status === 'delivered' && itemDate.getFullYear() === currentYear && itemDate.getMonth() === monthIndex) {
+                            dailyValues[itemDate.getDate() - 1] += (item.value || 0);
+                        }
+                    });
+                    performanceChart.data.labels = dailyLabels;
+                    performanceChart.data.datasets[0].data = dailyValues;
+                    const monthName = new Date(currentYear, monthIndex, 1).toLocaleString('pt-BR', { month: 'long' });
+                    performanceChart.data.datasets[0].label = `Valor Entregue em ${monthName.charAt(0).toUpperCase() + monthName.slice(1)}`;
+                }
+            } else {
+                if (activeTab === 'all') {
+                    const monthsLabels = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+                    const monthlyData = Array(12).fill(0);
+                    allContentItems.forEach(item => {
+                        const itemDate = new Date(item.deliveryDate + 'T00:00:00');
+                        if (item.status === 'delivered' && itemDate.getFullYear() === currentYear) {
+                            monthlyData[itemDate.getMonth()]++;
+                        }
+                    });
+                    performanceChart.data.labels = monthsLabels;
+                    performanceChart.data.datasets[0].data = monthlyData;
+                    performanceChart.data.datasets[0].label = `Entregues em ${currentYear}`;
+                } else {
+                    const monthIndex = parseInt(activeTab);
+                    const daysInMonth = new Date(currentYear, monthIndex + 1, 0).getDate();
+                    const dailyLabels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1).padStart(2, '0'));
+                    const dailyData = Array(daysInMonth).fill(0);
+                    allContentItems.forEach(item => {
+                        const itemDate = new Date(item.deliveryDate + 'T00:00:00');
+                        if (item.status === 'delivered' && itemDate.getFullYear() === currentYear && itemDate.getMonth() === monthIndex) {
+                            dailyData[itemDate.getDate() - 1]++;
+                        }
+                    });
+                    performanceChart.data.labels = dailyLabels;
+                    performanceChart.data.datasets[0].data = dailyData;
+                    const monthName = new Date(currentYear, monthIndex, 1).toLocaleString('pt-BR', { month: 'long' });
+                    performanceChart.data.datasets[0].label = `Entregues em ${monthName.charAt(0).toUpperCase() + monthName.slice(1)}`;
+                }
+            }
+            
+            performanceChart.update();
+        }
+
+        function initPerformanceChart() {
+            if (performanceChart) performanceChart.destroy();
+            const ctx = document.getElementById("performanceChart").getContext("2d");
+            performanceChart = new Chart(ctx, {
+                type: "line",
+                data: { labels: [], datasets: [{ label: "Entregues", data: [], borderColor: "#3B82F6", tension: 0.1, fill: true, backgroundColor: "rgba(59, 130, 246, 0.1)" }] },
+                options: getChartOptions()
+            });
+            updateChartData(document.querySelector(".tab-button.active").dataset.tab);
+        }
+        
+        function changeChartType(type) {
+            if (performanceChart) {
+                performanceChart.config.type = type;
+                performanceChart.update();
+            }
+        }
+        
+        function changeChartValueType() {
+            chartShowsValue = !chartShowsValue;
+            updateChartData(document.querySelector(".tab-button.active").dataset.tab);
+            showNotification(`Gráfico agora mostra ${chartShowsValue ? 'valores em R$' : 'contagem de itens'}`, 'success');
+        }
+
+        function getChartOptions() {
+            const isDark = document.body.classList.contains("dark");
+            const gridColor = isDark ? "#4a5568" : "#e5e7eb";
+            const textColor = isDark ? "#a0aec0" : "#6b7280";
+            return {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: textColor } } },
+                scales: { 
+                    y: { 
+                        beginAtZero: true, 
+                        grid: { color: gridColor }, 
+                        ticks: { 
+                            color: textColor,
+                            callback: chartShowsValue ? function(value) {
+                                return 'R$ ' + value.toFixed(2).replace('.', ',');
+                            } : undefined
+                        }
+                    }, 
+                    x: { grid: { color: gridColor }, ticks: { color: textColor } }
+                }
+            }
+        }
+        
+        async function generatePDF() {
+            showNotification("Preparando relatório...", "warning");
+            const activeTab = document.querySelector('.tab-button.active').dataset.tab;
+            const body = document.body;
+            const wasDarkMode = body.classList.contains('dark');
+            if (!wasDarkMode) {
+                body.classList.add('dark');
+                performanceChart.options = getChartOptions();
+                performanceChart.update();
+            }
+            updateChartData('all');
+            await new Promise(resolve => setTimeout(resolve, 500));
+
+            try {
+                const chartNode = document.getElementById('performanceChart');
+                const chartCanvas = await html2canvas(chartNode, { backgroundColor: '#2d3748' });
+                const chartImageData = chartCanvas.toDataURL('image/png');
+                        
+                showNotification("Montando o PDF...", "warning");
+
+                const currentYear = 2025;
+                const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+                        
+                const monthlySummary = months.map((monthName, index) => {
+                    const count = allContentItems.filter(item => {
+                        const itemDate = new Date(item.deliveryDate);
+                        return item.status === 'delivered' && itemDate.getFullYear() === currentYear && itemDate.getMonth() === index;
+                    }).length;
+                    
+                    const totalValue = allContentItems.filter(item => {
+                        const itemDate = new Date(item.deliveryDate);
+                        return item.status === 'delivered' && itemDate.getFullYear() === currentYear && itemDate.getMonth() === index;
+                    }).reduce((sum, item) => sum + (item.value || 0), 0);
+                    
+                    return [monthName, count, formatCurrency(totalValue)];
+                });
+
+                const deliveredItems = allContentItems.filter(item => {
+                    const itemDate = new Date(item.deliveryDate);
+                    return item.status === 'delivered' && itemDate.getFullYear() === currentYear;
+                });
+                        
+                const deliveredByMonth = months.map((monthName, index) => {
+                    const items = deliveredItems.filter(item => new Date(item.deliveryDate).getMonth() === index);
+                    return { month: monthName, count: items.length, items: items };
+                });
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const margin = 15;
+                const lightTextColor = '#E2E8F0';
+                const darkBgColor = '#2d3748';
+                let currentY = 15;
+
+                doc.setFillColor(darkBgColor);
+                doc.rect(0, 0, pageWidth, doc.internal.pageSize.getHeight(), 'F');
+                doc.setTextColor(lightTextColor);
+
+                const logoImg = document.getElementById('logo-preview');
+                if (logoImg && logoImg.src) {
+                    try {
+                        const logoWidth = 35;
+                        const logoHeight = 10;
+                        const logoX = (pageWidth - logoWidth) / 2;
+                        doc.addImage(logoImg.src, 'PNG', logoX, currentY, logoWidth, logoHeight);
+                        currentY += logoHeight + 7;
+                    } catch (e) {
+                        console.error("Erro ao adicionar a imagem do logo:", e);
+                    }
+                }
+
+                doc.setFontSize(20);
+                doc.text("Controle de Conteúdo A&M", pageWidth / 2, currentY, { align: 'center' });
+                currentY += 8;
+                doc.setFontSize(14);
+                doc.setTextColor(180, 180, 180);
+                doc.text("Relatório de Entregas", pageWidth / 2, currentY, { align: 'center' });
+                currentY += 15;
+
+                const user = auth.currentUser;
+                if (user) {
+                    doc.setFontSize(10);
+                    doc.text(`Relatório gerado por: ${user.email}`, margin, currentY);
+                }
+                doc.text(`Data: ${new Date().toLocaleDateString('pt-BR')}`, pageWidth - margin, currentY, { align: 'right' });
+                currentY += 10;
+
+                doc.setFontSize(12);
+                doc.setTextColor(lightTextColor);
+                doc.text("Performance Anual", margin, currentY);
+                currentY += 5;
+
+                const imgProps = doc.getImageProperties(chartImageData);
+                const imgWidth = pageWidth - (margin * 2);
+                const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
+                doc.addImage(chartImageData, 'PNG', margin, currentY, imgWidth, imgHeight);
+                currentY += imgHeight + 12;
+
+                doc.autoTable({
+                    head: [['Mês', 'Entregues', 'Valor Total']],
+                    body: monthlySummary,
+                    startY: currentY,
+                    theme: 'grid',
+                    headStyles: { fillColor: [22, 160, 133], textColor: 255, fontStyle: 'bold' },
+                    styles: { fillColor: darkBgColor, textColor: lightTextColor, lineColor: [74, 85, 104] },
+                    alternateRowStyles: { fillColor: [45, 55, 72] },
+                    margin: { left: margin, right: margin }
+                });
+                currentY = doc.lastAutoTable.finalY + 10;
+                        
+                deliveredByMonth.forEach(monthData => {
+                    if (monthData.count > 0) {
+                        if (currentY > doc.internal.pageSize.getHeight() - 40) {
+                            doc.addPage();
+                            doc.setFillColor(darkBgColor);
+                            doc.rect(0, 0, pageWidth, doc.internal.pageSize.getHeight(), 'F');
+                            currentY = margin;
+                        }
+                        doc.setFontSize(11);
+                        doc.setTextColor(200, 200, 200);
+                        
+                        const monthTotalValue = monthData.items.reduce((sum, item) => sum + (item.value || 0), 0);
+                        doc.text(`${monthData.month} - ${monthData.count} itens entregues (${formatCurrency(monthTotalValue)})`, margin, currentY);
+                        currentY += 8;
+
+                        const monthItems = monthData.items.map(item => [item.id, item.title, item.type, formatCurrency(item.value || 0), formatDate(item.deliveryDate)]);
+                        doc.autoTable({
+                            head: [['ID', 'Título', 'Tipo', 'Valor', 'Data Entrega']],
+                            body: monthItems,
+                            startY: currentY,
+                            theme: 'grid',
+                            headStyles: { fillColor: [44, 62, 80], textColor: 255, fontStyle: 'bold' },
+                            styles: { fillColor: darkBgColor, textColor: lightTextColor, lineColor: [74, 85, 104], cellPadding: 2 },
+                            alternateRowStyles: { fillColor: [45, 55, 72] },
+                            margin: { left: margin, right: margin },
+                            columnStyles: { 
+                                0: { cellWidth: 15 }, 
+                                1: { cellWidth: 'auto' }, 
+                                2: { cellWidth: 30 }, 
+                                3: { cellWidth: 20 },
+                                4: { cellWidth: 20 }
+                            }
+                        });
+                        currentY = doc.lastAutoTable.finalY + 10;
+                    }
+                });
+
+                const pageCount = doc.internal.getNumberOfPages();
+                for (let i = 1; i <= pageCount; i++) {
+                    doc.setPage(i);
+                    const pageHeight = doc.internal.pageSize.getHeight();
+                    doc.setFontSize(8);
+                    doc.setTextColor(150, 150, 150);
+                    doc.text(`Página ${i} de ${pageCount}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+                }
+
+                const userEmail = user ? user.email.split('@')[0] : 'relatorio';
+                doc.save(`relatorio-entregas-A&M-${userEmail}.pdf`);
+                showNotification("PDF gerado com sucesso!", "success");
+
+            } catch (err) {
+                showNotification("Erro ao gerar PDF. Verifique o console.", "error");
+                console.error("Erro na função generatePDF:", err);
+            } finally {
+                if (!wasDarkMode) {
+                    body.classList.remove('dark');
+                    performanceChart.options = getChartOptions();
+                    performanceChart.update();
+                }
+                updateChartData(activeTab);
+            }
+        }
+        
+        // --- FUNÇÕES AUXILIARES ---
+        function showAddTypeModal(){ document.getElementById("add-type-modal").classList.add("flex"); document.getElementById("new-type-name").value=""; }
+        function addNewType(){ const name = document.getElementById("new-type-name").value.trim(); if(name){ const option = new Option(name, name); document.getElementById("item-type").insertBefore(option, document.querySelector('#item-type option[value="Outro"]')); closeModal("add-type-modal"); showNotification("Tipo adicionado!","success"); } else showNotification("Digite um nome para o tipo.","error"); }
+        function showAddStatusModal(){ document.getElementById("add-status-modal").classList.add("flex"); document.getElementById("new-status-name").value=""; }
+        function addNewStatus(){ const name = document.getElementById("new-status-name").value.trim(); if(!name) return showNotification("Digite um nome para o status.","error"); const color = document.getElementById("new-status-color").value; const value = name.toLowerCase().replace(/\s+/g,"-"); const option = new Option(name, value); document.getElementById("item-status").insertBefore(option, document.querySelector('#item-status option[value="Outro"]')); const style = document.createElement("style"); style.textContent = `.status-${value} { background-color: ${getColorValue(color)}; }`; document.head.appendChild(style); closeModal("add-status-modal"); showNotification("Status adicionado!","success"); }
+        function getColorValue(colorName){ return {green:"#10B981",yellow:"#F59E0B",blue:"#3B82F6",red:"#EF4444",purple:"#8B5CF6",gray:"#6B7280"}[colorName] || "#6B7280"; }
+        function formatDate(dateString){ return dateString ? new Date(dateString.includes("T") ? dateString : dateString + "T00:00:00").toLocaleDateString("pt-BR") : "N/A"; }
+        function toggleDarkMode(){ document.body.classList.toggle("dark"); const isDark = document.body.classList.contains("dark"); localStorage.setItem("darkMode", isDark); const icon = document.getElementById("theme-icon"); const text = document.getElementById("theme-text"); if(isDark){ icon.className="fas fa-sun"; text.textContent="Tema Claro"; } else { icon.className="fas fa-moon"; text.textContent="Tema Escuro"; } if(performanceChart){ performanceChart.destroy(); initPerformanceChart(); } }
+        function checkDarkMode(){ if("true"===localStorage.getItem("darkMode")){ document.body.classList.add("dark"); document.getElementById("theme-icon").className="fas fa-sun"; document.getElementById("theme-text").textContent="Tema Claro"; } }
+        function setupTabNavigation(){ const tabs = document.querySelectorAll(".tab-button"); tabs.forEach(tab => { tab.addEventListener("click", () => { tabs.forEach(t => { t.classList.remove("active","text-blue-600","border-blue-600"); t.classList.add("text-gray-500"); }); tab.classList.add("active","text-blue-600","border-blue-600"); tab.classList.remove("text-gray-500"); updateUIForTab(tab.dataset.tab); }); }); }
+        function closeModal(modalId) { document.getElementById(modalId).classList.remove("flex"); }
+        function formatCurrency(value) { return (value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+        function showNotification(message, type = 'success') { const notification = document.getElementById('notification'); const icon = document.getElementById('notification-icon'); const messageSpan = document.getElementById('notification-message'); notification.className = `notification ${type}`; icon.className = `fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}`; messageSpan.textContent = message; notification.classList.add('show'); setTimeout(() => notification.classList.remove('show'), 3000); }
+        function toggleOtherInput(fieldName, show) { const otherInput = document.getElementById(`item-${fieldName}-other`); otherInput.style.display = show ? 'block' : 'none'; if(!show) otherInput.value = ''; }
+        function uploadLogo() { const file = document.getElementById('logo-upload').files[0]; if (file) { const reader = new FileReader(); reader.onload = (e) => applyLogo(e.target.result); reader.readAsDataURL(file); } }
+        function uploadLogoFromUrl() { const url = document.getElementById('logo-url-input').value.trim(); if (url) applyLogo(url); }
+        function applyLogo(src) { localStorage.setItem('ibvetLogo', src); document.getElementById('logo-preview').src = src; document.getElementById('logo-login').src = src; showNotification('Logo alterada com sucesso!', 'success'); }
+        function toggleChat() { document.getElementById('chat-container').classList.toggle('show'); }
+        function toggleExpandChat() { document.getElementById('chat-container').classList.toggle('expanded'); const icon = document.querySelector('#chat-expand-button i'); icon.className = document.getElementById('chat-container').classList.contains('expanded') ? 'fas fa-compress' : 'fas fa-expand'; }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginButton = document.getElementById('login-button');
+            if (loginButton) {
+                loginButton.addEventListener('click', loginWithEmail);
+            }
+        });
+
+    </script>
+</body>
+</html>
